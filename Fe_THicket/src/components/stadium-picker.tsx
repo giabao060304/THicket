@@ -7,8 +7,8 @@ import { money, safeImage } from '@/lib/ticketing';
 import type { BookingPrice, StadiumLayout, StadiumStand, Team } from '@/lib/ticketing';
 import { Crest } from './team-crest';
 
-const palette = ['#ffd329', '#57d5a5', '#69c8fa', '#b5a1ff', '#ff9f85', '#f18ebc'];
-const sectionPalette = ['#f6c54a', '#f39371', '#7dbaf2', '#d3a7f6', '#ef8292'];
+const palette = ['var(--accent)', '#57d5a5', '#69c8fa', '#b5a1ff', '#ff9f85', '#f18ebc'];
+const sectionPalette = ['#ffbc62', '#f39371', '#7dbaf2', '#d3a7f6', '#ef8292'];
 const sides = ['south', 'north', 'west', 'east'] as const;
 type Side = typeof sides[number];
 type ZoneTarget = { anchor: HTMLButtonElement; label: string };

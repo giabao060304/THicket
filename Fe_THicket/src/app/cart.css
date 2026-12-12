@@ -5,7 +5,7 @@
   gap: 7px;
   min-height: 38px;
   padding: 6px 9px;
-  border: 1px solid #e0ca88;
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -13,7 +13,7 @@
   font-weight: 750;
   white-space: nowrap;
 }
-.cart-button:hover { border-color: var(--yellow); background: #ffeaae; }
+.cart-button:hover { border-color: var(--accent); background: #ffdfb4; }
 .cart-button b {
   display: grid;
   min-width: 19px;
@@ -21,11 +21,11 @@
   padding-inline: 4px;
   place-items: center;
   border-radius: 999px;
-  background: var(--yellow);
+  background: var(--accent);
   color: #241b0d;
 }
 .cart-button time, .cart-countdown time { font-variant-numeric: tabular-nums; }
-.header-cart time { padding-left: 6px; border-left: 1px solid #e0ca88; }
+.header-cart time { padding-left: 6px; border-left: 1px solid var(--accent-border); }
 .cart-toolbar {
   position: sticky;
   top: 0;
@@ -59,13 +59,13 @@
   place-items: center;
   width: 37px;
   height: 37px;
-  border: 1px solid #d2ac4b;
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
 .stand-cart-add svg { color: inherit; }
-.stand-cart-add:hover:not(:disabled) { background: var(--yellow); color: #241b0d; }
+.stand-cart-add:hover:not(:disabled) { background: var(--accent); color: #241b0d; }
 .stand-cart-add:disabled { opacity: .5; }
 .stand-cart-add > span {
   position: absolute;
@@ -76,7 +76,7 @@
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
-  background: var(--yellow);
+  background: var(--accent);
   color: #241b0d;
   font-size: 10px;
   font-weight: 800;
@@ -130,13 +130,13 @@
   align-items: center;
   gap: 9px;
   padding: 10px;
-  border: 1px solid #d2ac4b;
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent-ink);
   text-align: left;
 }
-.cart-qr-option:hover:not(:disabled) { border-color: var(--yellow); background: #ffeaae; }
+.cart-qr-option:hover:not(:disabled) { border-color: var(--accent); background: #ffdfb4; }
 .cart-qr-option strong, .cart-qr-option small { display: block; }
 .cart-qr-option small { margin-top: 3px; color: #61522f; }
 .cart-empty { display: grid; justify-items: center; gap: 11px; padding: 30px 12px; text-align: center; }

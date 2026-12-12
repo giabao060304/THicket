@@ -271,13 +271,13 @@
 .stand-rate small { margin-top: 2px; color: var(--muted); font-size: 10px; }
 .stand-rate b { font-size: 12px; white-space: nowrap; font-weight: 800; color: var(--accent-ink); }
 .stand-rate svg { color: var(--accent-ink); }
-.stand-rate:not(:disabled):hover, .stand-rate[aria-pressed=true] { border-color: var(--zone-color); background: #fbf6e7; }
+.stand-rate:not(:disabled):hover, .stand-rate[aria-pressed=true] { border-color: var(--zone-color); background: var(--accent-soft); }
 .stand-rate:disabled:not([aria-pressed=true]) { opacity: .69; }
 .booking-dialog .booking-grid { margin-top: 14px; }
 .booking-seats { padding: 13px; }
 .booking-seats h3 { font-size: 15px; font-weight: 850; }
 .booking-seats > p { margin: 6px 0; color: var(--muted); font-size: 12px; }
-.zone-admission-note { display:flex; align-items:flex-start; gap:8px; margin:10px 0; padding:10px 12px; color:var(--ink); background:var(--accent-soft); border-left:2px solid var(--yellow); font-size:13px; }
+.zone-admission-note { display:flex; align-items:flex-start; gap:8px; margin:10px 0; padding:10px 12px; color:var(--ink); background:var(--accent-soft); border-left:2px solid var(--accent); font-size:13px; }
 .zone-admission-note svg { flex:none; color:var(--accent-ink); }
 .zone-quantity { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:7px; margin:4px 0; overflow:hidden; }
 .zone-quantity button { display:grid; place-items:center; width:38px; height:38px; background:var(--panel); }
@@ -302,7 +302,7 @@
 }
 .remove-ticket:not(:disabled):hover { color: var(--danger-ink); border-color: #ecc2c8; background: var(--danger-soft); }
 .booking-summary .booking-amount { display: flex; justify-content: space-between; gap: 8px; }
-.bank-transfer { margin-top: 12px; padding: 10px; border: 1px solid #e8d9a5; border-radius: 8px; background: #fffbef; }
+.bank-transfer { margin-top: 12px; padding: 10px; border: 1px solid var(--accent-border); border-radius: 8px; background: #fffbef; }
 .bank-transfer h4 { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 850; }
 .bank-transfer h4 svg { color: var(--accent-ink); flex-shrink: 0; }
 .bank-qr { display: block; width: min(190px, 100%); height: auto; margin: 10px auto; border-radius: 7px; background: white; }
@@ -312,7 +312,7 @@
 .bank-transfer dd { display: flex; align-items: center; justify-content: flex-end; gap: 5px; text-align: right; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
 .bank-transfer > p, .booking-summary .bank-transfer > p { margin: 7px 0; color: #61522f; font-size: 11px; line-height: 1.5; }
 .bank-transfer .payment-demo-label { text-align: center; }
-.transfer-copy:hover { border-color: var(--yellow); color: var(--accent-ink); }
+.transfer-copy:hover { border-color: var(--accent); color: var(--accent-ink); }
 .transfer-cancel { margin-top: 6px; }
 
 @media (max-width: 730px) {

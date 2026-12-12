@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { ArrowRight, Download, Mail, QrCode, Ticket as TicketIcon } from 'lucide-react';
 import { googleLogout } from '@react-oauth/google';
 import { useQueryClient } from '@tanstack/react-query';
@@ -216,7 +217,13 @@ export function Account({ mode, changeMode, user, onClose, afterLogin }:
       </div>
     </>;
   }
-  return <Modal title={labels[form]} onClose={onClose} wide={form === 'tickets'}>
+  const isAuth = form !== 'tickets';
+  return <Modal title={labels[form]} onClose={onClose} wide={!isAuth}
+    className={isAuth ? 'account-dialog' : undefined}
+    subtitle={isAuth ? 'Vé bóng đá Thanh Hóa FC' : undefined}
+    headerGraphic={isAuth && <div className="account-badge">
+      <Image src="/teams/thanh-hoa-fc.webp" width={152} height={152} alt="Huy hiệu CLB Thanh Hóa FC" />
+    </div>}>
     {error && <p className="form-alert error" role="alert">{error}</p>}
     {message && <p className="form-alert" role="status">{message}</p>}
     {content}
