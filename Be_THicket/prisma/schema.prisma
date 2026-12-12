@@ -1,0 +1,843 @@
+// THicket — schema mapped to the original 40-table SQL migrations.
+// CHECK constraints and partial indexes remain in SQL.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                     String              @unique
+  passwordHash              String?             @map("password_hash")
+  fullName                  String              @map("full_name")
+  phone                     String?
+  avatarUrl                 String?             @map("avatar_url")
+  images                    ImageAsset[]
+  emailVerifiedAt           DateTime?           @map("email_verified_at") @db.Timestamptz(6)
+  status                    String              @default("ACTIVE")
+  deletedAt                 DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  userRolesByUser           UserRole[]          @relation("UserRole_user_id")
+  authAccountsByUser        AuthAccount[]       @relation("AuthAccount_user_id")
+  refreshTokensByUser       RefreshToken[]      @relation("RefreshToken_user_id")
+  verificationTokensByUser  VerificationToken[] @relation("VerificationToken_user_id")
+  seatHoldsByUser           SeatHold[]          @relation("SeatHold_user_id")
+  seatHoldsByCreator        SeatHold[]          @relation("SeatHold_created_by")
+  ordersByCustomer          Order[]             @relation("Order_customer_id")
+  ordersByStaff             Order[]             @relation("Order_staff_id")
+  ticketCheckInsByStaff     TicketCheckIn[]     @relation("TicketCheckIn_staff_id")
+  promotionUsagesByUser     PromotionUsage[]    @relation("PromotionUsage_user_id")
+  refundsByRequester        Refund[]            @relation("Refund_requested_by")
+  refundsByApprover         Refund[]            @relation("Refund_approved_by")
+  staffAssignmentsByUser    StaffAssignment[]   @relation("StaffAssignment_user_id")
+  notificationsByUser       Notification[]      @relation("Notification_user_id")
+  supportRequestsByCustomer SupportRequest[]    @relation("SupportRequest_customer_id")
+  supportRequestsByAssignee SupportRequest[]    @relation("SupportRequest_assigned_to")
+  supportMessagesBySender   SupportMessage[]    @relation("SupportMessage_sender_id")
+  newsByAuthor              News[]              @relation("News_author_id")
+  settingsByUpdater         Setting[]           @relation("Setting_updated_by")
+  auditLogsByActor          AuditLog[]          @relation("AuditLog_actor_id")
+
+  @@map("users")
+}
+
+model Role {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                  String           @unique
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  userRolesByRole       UserRole[]       @relation("UserRole_role_id")
+  rolePermissionsByRole RolePermission[] @relation("RolePermission_role_id")
+
+  @@map("roles")
+}
+
+model Permission {
+  id                          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                        String           @unique
+  createdAt                   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rolePermissionsByPermission RolePermission[] @relation("RolePermission_permission_id")
+
+  @@map("permissions")
+}
+
+model UserRole {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User     @relation("UserRole_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  role      Role     @relation("UserRole_role_id", fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  role         Role       @relation("RolePermission_role_id", fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  permission   Permission @relation("RolePermission_permission_id", fields: [permissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model AuthAccount {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String
+  providerSubject String   @map("provider_subject")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user            User     @relation("AuthAccount_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([provider, providerSubject])
+  @@map("auth_accounts")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User      @relation("RefreshToken_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, revokedAt], map: "refresh_tokens_user_revoked_idx")
+  @@map("refresh_tokens")
+}
+
+model VerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  purpose   String
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User      @relation("VerificationToken_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("verification_tokens")
+}
+
+model Team {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name              String
+  code              String   @unique
+  shortName         String?  @map("short_name")
+  logoUrl           String?  @map("logo_url")
+  description       String?
+  active            Boolean  @default(true)
+  homeStadiumId     String?  @map("home_stadium_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  matchesByHomeTeam Match[]  @relation("Match_home_team_id")
+  matchesByAwayTeam Match[]  @relation("Match_away_team_id")
+  homeStadium       Stadium? @relation("Team_home_stadium_id", fields: [homeStadiumId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  images            ImageAsset[]
+
+  @@index([homeStadiumId], map: "teams_home_stadium_idx")
+  @@map("teams")
+}
+
+enum ImageSlot {
+  TEAM_LOGO
+  COMPETITION_LOGO
+  STADIUM_PHOTO
+  STADIUM_MAP
+  NEWS_COVER
+  NEWS_INLINE
+  AVATAR
+}
+
+model ImageAsset {
+  id            String      @id @db.Uuid
+  slot          ImageSlot
+  image         Bytes?
+  cloudinaryPublicId String? @unique @map("cloudinary_public_id")
+  teamId        String?     @map("team_id") @db.Uuid
+  competitionId String?     @map("competition_id") @db.Uuid
+  stadiumId     String?     @map("stadium_id") @db.Uuid
+  newsId        String?     @map("news_id") @db.Uuid
+  userId        String?     @map("user_id") @db.Uuid
+  team          Team?       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  competition   Competition? @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  stadium       Stadium?    @relation(fields: [stadiumId], references: [id], onDelete: Cascade)
+  news          News?       @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  user          User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, slot])
+  @@unique([competitionId, slot])
+  @@unique([stadiumId, slot])
+  @@index([newsId])
+  @@unique([userId, slot])
+  @@map("image_assets")
+}
+
+model ImageCleanupJob {
+  publicId    String   @id @map("public_id")
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(6)
+
+  @@index([availableAt])
+  @@map("image_cleanup_jobs")
+}
+
+model Competition {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                 String   @unique
+  code                 String   @unique
+  logoUrl              String?  @map("logo_url")
+  images               ImageAsset[]
+  description          String?
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  seasonsByCompetition Season[] @relation("Season_competition_id")
+
+  @@map("competitions")
+}
+
+enum SeasonStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+}
+
+model Season {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  competitionId   String      @map("competition_id") @db.Uuid
+  name            String
+  startsOn        DateTime?   @map("starts_on") @db.Date
+  endsOn          DateTime?   @map("ends_on") @db.Date
+  status          SeasonStatus @default(DRAFT)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  competition     Competition @relation("Season_competition_id", fields: [competitionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchesBySeason Match[]     @relation("Match_season_id")
+
+  @@unique([competitionId, name])
+  @@map("seasons")
+}
+
+model Stadium {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String
+  address          String?
+  description      String?
+  imageUrl         String?  @map("image_url")
+  layoutUrl        String?  @map("layout_url")
+  images           ImageAsset[]
+  capacity         Int?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  standsByStadium  Stand[]  @relation("Stand_stadium_id")
+  gatesByStadium   Gate[]   @relation("Gate_stadium_id")
+  matchesByStadium Match[]  @relation("Match_stadium_id")
+  homeTeams        Team[]   @relation("Team_home_stadium_id")
+
+  @@map("stadiums")
+}
+
+enum StandKind {
+  STANDARD
+  VIP
+  AWAY
+}
+
+enum SectionAudience {
+  GENERAL
+  HOME
+  AWAY
+}
+
+enum SeatKind {
+  STANDARD
+  VIP
+  PRIORITY
+}
+
+enum SeatState {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+model Stand {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stadiumId       String    @map("stadium_id") @db.Uuid
+  code            String
+  name            String?
+  position        String?
+  kind            StandKind @default(STANDARD)
+  capacity        Int?
+  active          Boolean   @default(true)
+  gateId          String?   @map("gate_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  stadium         Stadium   @relation("Stand_stadium_id", fields: [stadiumId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sectionsByStand Section[] @relation("Section_stand_id")
+  gate            Gate?     @relation("Stand_gate_id", fields: [gateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([stadiumId, code])
+  @@index([gateId], map: "stands_gate_idx")
+  @@map("stands")
+}
+
+model Section {
+  id                         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  standId                    String             @map("stand_id") @db.Uuid
+  code                       String
+  name                       String?
+  position                   String?
+  capacity                   Int?
+  audience                   SectionAudience @default(GENERAL)
+  priority                   Boolean         @default(false)
+  active                     Boolean         @default(true)
+  gateId                     String?         @map("gate_id") @db.Uuid
+  createdAt                  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  stand                      Stand              @relation("Section_stand_id", fields: [standId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seatRowsBySection          SeatRow[]          @relation("SeatRow_section_id")
+  matchTicketPricesBySection MatchTicketPrice[] @relation("MatchTicketPrice_section_id")
+  matchSections              MatchSection[]
+  promotionsBySection        Promotion[]        @relation("Promotion_section_id")
+  gate                       Gate?              @relation("Section_gate_id", fields: [gateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([standId, code])
+  @@index([gateId], map: "sections_gate_idx")
+  @@map("sections")
+}
+
+model SeatRow {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sectionId  String   @map("section_id") @db.Uuid
+  code       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  section    Section  @relation("SeatRow_section_id", fields: [sectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seatsByRow Seat[]   @relation("Seat_row_id")
+
+  @@unique([sectionId, code])
+  @@map("seat_rows")
+}
+
+model Seat {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rowId            String      @map("row_id") @db.Uuid
+  number           String
+  active           Boolean     @default(true)
+  kind             SeatKind    @default(STANDARD)
+  status           SeatState   @default(ACTIVE)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  row              SeatRow     @relation("Seat_row_id", fields: [rowId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchSeatsBySeat MatchSeat[] @relation("MatchSeat_seat_id")
+
+  @@unique([rowId, number])
+  @@map("seats")
+}
+
+model Gate {
+  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stadiumId              String            @map("stadium_id") @db.Uuid
+  code                   String
+  name                   String?
+  active                 Boolean           @default(true)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  stadium                Stadium           @relation("Gate_stadium_id", fields: [stadiumId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketCheckInsByGate   TicketCheckIn[]   @relation("TicketCheckIn_gate_id")
+  staffAssignmentsByGate StaffAssignment[] @relation("StaffAssignment_gate_id")
+  standsByGate           Stand[]           @relation("Stand_gate_id")
+  sectionsByGate         Section[]         @relation("Section_gate_id")
+
+  @@unique([stadiumId, code])
+  @@map("gates")
+}
+
+model Match {
+  id                       String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seasonId                 String             @map("season_id") @db.Uuid
+  stadiumId                String             @map("stadium_id") @db.Uuid
+  homeTeamId               String             @map("home_team_id") @db.Uuid
+  awayTeamId               String             @map("away_team_id") @db.Uuid
+  kickoffAt                DateTime           @map("kickoff_at") @db.Timestamptz(6)
+  saleStartAt              DateTime?          @map("sale_start_at") @db.Timestamptz(6)
+  saleEndAt                DateTime?          @map("sale_end_at") @db.Timestamptz(6)
+  status                   String             @default("DRAFT")
+  saleStatus               String             @default("CLOSED") @map("sale_status")
+  createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  season                   Season             @relation("Match_season_id", fields: [seasonId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stadium                  Stadium            @relation("Match_stadium_id", fields: [stadiumId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  homeTeam                 Team               @relation("Match_home_team_id", fields: [homeTeamId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  awayTeam                 Team               @relation("Match_away_team_id", fields: [awayTeamId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchTicketPricesByMatch MatchTicketPrice[] @relation("MatchTicketPrice_match_id")
+  matchSeatsByMatch        MatchSeat[]        @relation("MatchSeat_match_id")
+  matchSections            MatchSection[]
+  seatHoldsByMatch         SeatHold[]         @relation("SeatHold_match_id")
+  ordersByMatch            Order[]            @relation("Order_match_id")
+  promotionsByMatch        Promotion[]        @relation("Promotion_match_id")
+  staffAssignmentsByMatch  StaffAssignment[]  @relation("StaffAssignment_match_id")
+  checkInsByMatch          TicketCheckIn[]    @relation("TicketCheckIn_match_id")
+
+  @@map("matches")
+  @@index([seasonId, id], map: "matches_season_id_idx")
+  @@index([homeTeamId], map: "matches_home_team_idx")
+  @@index([awayTeamId], map: "matches_away_team_idx")
+}
+
+model MatchSection {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  matchId    String         @map("match_id") @db.Uuid
+  sectionId  String         @map("section_id") @db.Uuid
+  capacity   Int
+  match      Match          @relation(fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  section    Section        @relation(fields: [sectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  holdItems  SeatHoldItem[]
+  orderItems OrderItem[]
+
+  @@unique([matchId, sectionId])
+  @@index([sectionId])
+  @@map("match_sections")
+}
+
+model TicketType {
+  id                            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                          String             @unique
+  name                          String
+  createdAt                     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  matchTicketPricesByTicketType MatchTicketPrice[] @relation("MatchTicketPrice_ticket_type_id")
+  orderItemsByTicketType        OrderItem[]        @relation("OrderItem_ticket_type_id")
+  holdItems                     SeatHoldItem[]
+  promotionsByTicketType        Promotion[]        @relation("Promotion_ticket_type_id")
+
+  @@map("ticket_types")
+}
+
+model MatchTicketPrice {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  matchId      String     @map("match_id") @db.Uuid
+  sectionId    String     @map("section_id") @db.Uuid
+  ticketTypeId String     @map("ticket_type_id") @db.Uuid
+  price        BigInt
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  match        Match      @relation("MatchTicketPrice_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  section      Section    @relation("MatchTicketPrice_section_id", fields: [sectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketType   TicketType @relation("MatchTicketPrice_ticket_type_id", fields: [ticketTypeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([matchId, sectionId, ticketTypeId])
+  @@map("match_ticket_prices")
+}
+
+model MatchSeat {
+  id                       String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  matchId                  String         @map("match_id") @db.Uuid
+  seatId                   String         @map("seat_id") @db.Uuid
+  status                   String         @default("AVAILABLE")
+  holdExpiresAt            DateTime?      @map("hold_expires_at") @db.Timestamptz(6)
+  createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  match                    Match          @relation("MatchSeat_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seat                     Seat           @relation("MatchSeat_seat_id", fields: [seatId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seatHoldItemsByMatchSeat SeatHoldItem[] @relation("SeatHoldItem_match_seat_id")
+  orderItemsByMatchSeat    OrderItem[]    @relation("OrderItem_match_seat_id")
+  ticketsByMatchSeat       Ticket[]       @relation("Ticket_match_seat_id")
+
+  @@unique([matchId, seatId])
+  @@map("match_seats")
+}
+
+model SeatHold {
+  id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  matchId             String         @map("match_id") @db.Uuid
+  userId              String?        @map("user_id") @db.Uuid
+  createdBy           String?        @map("created_by") @db.Uuid
+  expiresAt           DateTime       @map("expires_at") @db.Timestamptz(6)
+  status              String         @default("ACTIVE")
+  cartVersion         Int?           @map("cart_version")
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  match               Match          @relation("SeatHold_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user                User?          @relation("SeatHold_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creator             User?          @relation("SeatHold_created_by", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seatHoldItemsByHold SeatHoldItem[] @relation("SeatHoldItem_hold_id")
+  ordersByHold        Order?         @relation("Order_hold_id")
+
+  @@index([status, expiresAt], map: "seat_holds_status_expiry_idx")
+  @@index([matchId, userId, status], map: "seat_holds_match_user_status_idx")
+  @@map("seat_holds")
+}
+
+model SeatHoldItem {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  holdId      String    @map("hold_id") @db.Uuid
+  matchSeatId String?   @map("match_seat_id") @db.Uuid
+  matchSectionId String? @map("match_section_id") @db.Uuid
+  ticketTypeId String? @map("ticket_type_id") @db.Uuid
+  releasedAt  DateTime? @map("released_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  hold        SeatHold  @relation("SeatHoldItem_hold_id", fields: [holdId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchSeat   MatchSeat? @relation("SeatHoldItem_match_seat_id", fields: [matchSeatId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchSection MatchSection? @relation(fields: [matchSectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketType TicketType? @relation(fields: [ticketTypeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([holdId, matchSeatId])
+  @@index([matchSectionId, releasedAt])
+  @@map("seat_hold_items")
+}
+
+model Order {
+  id                     String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                   String           @unique
+  matchId                String           @map("match_id") @db.Uuid
+  customerId             String?          @map("customer_id") @db.Uuid
+  staffId                String?          @map("staff_id") @db.Uuid
+  holdId                 String           @unique @map("hold_id") @db.Uuid
+  channel                String
+  customerEmail          String?          @map("customer_email")
+  customerPhone          String?          @map("customer_phone")
+  customerName           String?          @map("customer_name")
+  invoiceDetails         Json?            @map("invoice_details")
+  totalAmount            BigInt           @map("total_amount")
+  status                 String           @default("PENDING_PAYMENT")
+  expiresAt              DateTime         @map("expires_at") @db.Timestamptz(6)
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  match                  Match            @relation("Order_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  customer               User?            @relation("Order_customer_id", fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  staff                  User?            @relation("Order_staff_id", fields: [staffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  hold                   SeatHold         @relation("Order_hold_id", fields: [holdId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orderItemsByOrder      OrderItem[]      @relation("OrderItem_order_id")
+  paymentsByOrder        Payment[]        @relation("Payment_order_id")
+  promotionUsagesByOrder PromotionUsage?  @relation("PromotionUsage_order_id")
+  refundsByOrder         Refund[]         @relation("Refund_order_id")
+  supportRequestsByOrder SupportRequest[] @relation("SupportRequest_order_id")
+
+  @@index([customerId, createdAt], map: "orders_customer")
+  @@map("orders")
+}
+
+model OrderItem {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId            String     @map("order_id") @db.Uuid
+  matchSeatId        String?    @map("match_seat_id") @db.Uuid
+  matchSectionId     String?    @map("match_section_id") @db.Uuid
+  ticketTypeId       String     @map("ticket_type_id") @db.Uuid
+  unitPrice          BigInt     @map("unit_price")
+  discount           BigInt     @default(0)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order              Order      @relation("OrderItem_order_id", fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchSeat          MatchSeat? @relation("OrderItem_match_seat_id", fields: [matchSeatId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchSection       MatchSection? @relation(fields: [matchSectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketType         TicketType @relation("OrderItem_ticket_type_id", fields: [ticketTypeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketsByOrderItem Ticket?    @relation("Ticket_order_item_id")
+
+  @@unique([orderId, matchSeatId])
+  @@index([matchSectionId])
+  @@map("order_items")
+}
+
+model Payment {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId           String    @map("order_id") @db.Uuid
+  provider          String
+  providerReference String?   @map("provider_reference")
+  providerOrderCode BigInt?   @unique @map("provider_order_code")
+  checkoutUrl       String?   @map("checkout_url")
+  qrCode            String?   @map("qr_code")
+  reviewReason      String?   @map("review_reason")
+  amount            BigInt
+  status            String    @default("PENDING")
+  paidAt            DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order             Order     @relation("Payment_order_id", fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  refundsByPayment  Refund[]  @relation("Refund_payment_id")
+
+  @@unique([provider, providerReference])
+  @@index([orderId, provider, status], map: "payments_order_provider_status_idx")
+  @@map("payments")
+}
+
+model PaymentWebhookEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider    String
+  eventKey    String    @map("event_key")
+  payload     Json
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([provider, eventKey])
+  @@map("payment_webhook_events")
+}
+
+model Ticket {
+  id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderItemId            String          @unique @map("order_item_id") @db.Uuid
+  matchSeatId            String?         @map("match_seat_id") @db.Uuid
+  code                   String          @unique
+  qrTokenHash            String          @unique @map("qr_token_hash")
+  status                 String          @default("ISSUED")
+  usedAt                 DateTime?       @map("used_at") @db.Timestamptz(6)
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  orderItem              OrderItem       @relation("Ticket_order_item_id", fields: [orderItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matchSeat              MatchSeat?      @relation("Ticket_match_seat_id", fields: [matchSeatId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketCheckInsByTicket TicketCheckIn[] @relation("TicketCheckIn_ticket_id")
+  refundItemsByTicket    RefundItem[]    @relation("RefundItem_ticket_id")
+  supportRequestsByTicket SupportRequest[] @relation("SupportRequest_ticket_id")
+
+  @@map("tickets")
+}
+
+model TicketCheckIn {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId  String?  @map("ticket_id") @db.Uuid
+  matchId   String?  @map("match_id") @db.Uuid
+  gateId    String   @map("gate_id") @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  success   Boolean
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ticket    Ticket?  @relation("TicketCheckIn_ticket_id", fields: [ticketId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  match     Match?   @relation("TicketCheckIn_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gate      Gate     @relation("TicketCheckIn_gate_id", fields: [gateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  staff     User     @relation("TicketCheckIn_staff_id", fields: [staffId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([matchId, createdAt], map: "ticket_check_ins_match_time_idx")
+  @@map("ticket_check_ins")
+}
+
+model Promotion {
+  id                         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                       String           @unique
+  matchId                    String?          @map("match_id") @db.Uuid
+  discountType               String           @map("discount_type")
+  value                      BigInt
+  startsAt                   DateTime         @map("starts_at") @db.Timestamptz(6)
+  endsAt                     DateTime         @map("ends_at") @db.Timestamptz(6)
+  maxUses                    Int?             @map("max_uses")
+  maxUsesPerUser             Int?             @map("max_uses_per_user")
+  minAmount                  BigInt?          @map("min_amount")
+  maxDiscount                BigInt?          @map("max_discount")
+  active                     Boolean          @default(true)
+  sectionId                  String?          @map("section_id") @db.Uuid
+  ticketTypeId               String?          @map("ticket_type_id") @db.Uuid
+  createdAt                  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  match                      Match?           @relation("Promotion_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  section                    Section?         @relation("Promotion_section_id", fields: [sectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticketType                 TicketType?      @relation("Promotion_ticket_type_id", fields: [ticketTypeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  promotionUsagesByPromotion PromotionUsage[] @relation("PromotionUsage_promotion_id")
+
+  @@map("promotions")
+}
+
+model PromotionUsage {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  promotionId String    @map("promotion_id") @db.Uuid
+  orderId     String    @unique @map("order_id") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  promotion   Promotion @relation("PromotionUsage_promotion_id", fields: [promotionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order       Order     @relation("PromotionUsage_order_id", fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user        User?     @relation("PromotionUsage_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([promotionId, userId], map: "promotion_usages_promotion_user_idx")
+  @@map("promotion_usages")
+}
+
+model Refund {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId             String       @map("order_id") @db.Uuid
+  paymentId           String       @map("payment_id") @db.Uuid
+  requestedBy         String?      @map("requested_by") @db.Uuid
+  approvedBy          String?      @map("approved_by") @db.Uuid
+  amount              BigInt
+  status              String       @default("PENDING")
+  reason              String?
+  providerReference   String?      @map("provider_reference")
+  resolutionNote      String?      @map("resolution_note")
+  completedAt         DateTime?    @map("completed_at") @db.Timestamptz(6)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order               Order        @relation("Refund_order_id", fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payment             Payment      @relation("Refund_payment_id", fields: [paymentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  requester           User?        @relation("Refund_requested_by", fields: [requestedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approver            User?        @relation("Refund_approved_by", fields: [approvedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  refundItemsByRefund RefundItem[] @relation("RefundItem_refund_id")
+
+  @@index([orderId, status], map: "refunds_order_status_idx")
+  @@index([completedAt], map: "refunds_completed_at_idx")
+  @@map("refunds")
+}
+
+model RefundItem {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  refundId  String   @map("refund_id") @db.Uuid
+  ticketId  String   @map("ticket_id") @db.Uuid
+  amount    BigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  refund    Refund   @relation("RefundItem_refund_id", fields: [refundId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticket    Ticket   @relation("RefundItem_ticket_id", fields: [ticketId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([refundId, ticketId])
+  @@map("refund_items")
+}
+
+model StaffAssignment {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  matchId   String    @map("match_id") @db.Uuid
+  gateId    String?   @map("gate_id") @db.Uuid
+  duty      String
+  period    String?
+  startsAt  DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(6)
+  clockedInAt DateTime? @map("clocked_in_at") @db.Timestamptz(6)
+  clockedOutAt DateTime? @map("clocked_out_at") @db.Timestamptz(6)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User      @relation("StaffAssignment_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  match     Match     @relation("StaffAssignment_match_id", fields: [matchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gate      Gate?     @relation("StaffAssignment_gate_id", fields: [gateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, cancelledAt, startsAt], map: "staff_assignments_user_shift_idx")
+  @@map("staff_assignments")
+}
+
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  title     String
+  body      String
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  eventKey  String?   @unique @map("event_key")
+  emailTo   String?   @map("email_to")
+  emailState String   @default("SKIPPED") @map("email_state")
+  emailAttempts Int   @default(0) @map("email_attempts")
+  nextAttemptAt DateTime? @map("next_attempt_at") @db.Timestamptz(6)
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(6)
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  emailError String?  @map("email_error")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User      @relation("Notification_user_id", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, id], map: "notifications_user_id_idx")
+  @@index([emailState, nextAttemptAt], map: "notifications_delivery_idx")
+  @@map("notifications")
+}
+
+model SupportRequest {
+  id                       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId               String           @map("customer_id") @db.Uuid
+  orderId                  String?          @map("order_id") @db.Uuid
+  ticketId                 String?          @map("ticket_id") @db.Uuid
+  assignedTo               String?          @map("assigned_to") @db.Uuid
+  subject                  String
+  category                 String           @default("OTHER")
+  resolution               String?
+  status                   String           @default("OPEN")
+  createdAt                DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer                 User             @relation("SupportRequest_customer_id", fields: [customerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  order                    Order?           @relation("SupportRequest_order_id", fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ticket                   Ticket?          @relation("SupportRequest_ticket_id", fields: [ticketId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assignee                 User?            @relation("SupportRequest_assigned_to", fields: [assignedTo], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supportMessagesByRequest SupportMessage[] @relation("SupportMessage_request_id")
+
+  @@index([customerId, id], map: "support_requests_customer_idx")
+  @@index([assignedTo, status], map: "support_requests_assignee_status_idx")
+  @@map("support_requests")
+}
+
+model SupportMessage {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId String         @map("request_id") @db.Uuid
+  senderId  String         @map("sender_id") @db.Uuid
+  body      String
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  request   SupportRequest @relation("SupportMessage_request_id", fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sender    User           @relation("SupportMessage_sender_id", fields: [senderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([requestId, id], map: "support_messages_request_idx")
+  @@map("support_messages")
+}
+
+model News {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorId    String    @map("author_id") @db.Uuid
+  title       String
+  slug        String    @unique
+  body        String
+  inlineImages Json        @default("[]") @map("inline_images")
+  summary     String?
+  imageUrl    String?   @map("image_url")
+  images      ImageAsset[]
+  category    String    @default("GENERAL")
+  status      String    @default("DRAFT")
+  featured    Boolean   @default(false)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author      User      @relation("News_author_id", fields: [authorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([status, publishedAt], map: "news_publication_idx")
+  @@map("news")
+}
+
+model Setting {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @unique
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updater   User?    @relation("Setting_updated_by", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("settings")
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  actor      User?    @relation("AuditLog_actor_id", fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([actorId, createdAt, id], map: "audit_logs_actor_time_idx")
+  @@index([entityType, entityId, createdAt, id], map: "audit_logs_entity_time_idx")
+  @@map("audit_logs")
+}

@@ -1,0 +1,19 @@
+# Tệp môi trường và thông tin xác thực cục bộ
+.env*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Thư mục cài đặt, đầu ra của build và kiểm thử
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Cấu hình riêng của máy và dữ liệu do công cụ tạo
+.vscode/
+.github/modernize/.runtime/

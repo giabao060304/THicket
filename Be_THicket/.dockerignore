@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+.npmrc
+**/.npmrc
+node_modules
+dist
+coverage
+src/generated/prisma
+npm-debug.log*
