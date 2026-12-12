@@ -22,6 +22,7 @@ export function OnlineBooking({ match, user, active, initialView, cart, onCart, 
 }) {
   const cache = useQueryClient();
   const [view, setView] = useState(initialView);
+  const viewPanel = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const queued = useRef<BookingPrice>(null);
@@ -32,6 +33,10 @@ export function OnlineBooking({ match, user, active, initialView, cart, onCart, 
   const [transfer, setTransfer] = useState<BankTransfer>();
   const [complete, setComplete] = useState(false);
   const [invoice, setInvoice] = useState(false);
+  useEffect(() => {
+    const dialog = viewPanel.current?.closest('dialog');
+    if (dialog) dialog.scrollTop = 0;
+  }, [view]);
   const layout = useQuery({ queryKey: ['zone-layout', match.id], enabled: match.status === 'PUBLISHED',
     queryFn: ({ signal }) => api<StadiumLayout>('match-seats/' + match.id + '/layout', { signal }), retry: false });
   const cartPath = 'seat-holds/cart/' + match.id;
@@ -226,7 +231,7 @@ export function OnlineBooking({ match, user, active, initialView, cart, onCart, 
   return <Modal wide active={active} className="booking-dialog online-booking" title={view === 'map' ? 'Chọn vé theo khu vực' : view === 'cart' ? 'Giỏ hàng' : 'Thanh toán vé'}
     subtitle={match.homeTeam.name + ' – ' + match.awayTeam.name} onClose={() => { if (!busy) close(); }}>
     <div className="cart-toolbar">
-      {view === 'map' ? <span className="cart-match-meta"><CalendarDays size={16} /> {kickoff(match)} <MapPin size={16} /> {match.stadium.name}</span>
+      {view === 'map' ? <div className="cart-match-meta"><span><CalendarDays size={16} /> {kickoff(match)}</span><span><MapPin size={16} /> {match.stadium.name}</span></div>
         : <button type="button" className="quiet-button" disabled={busy} onClick={() => { setError(''); setView(view === 'checkout' ? 'cart' : 'map'); }}>
           <ArrowLeft size={16} /> {view === 'checkout' ? 'Về giỏ hàng' : 'Chọn thêm vé'}</button>}
       {view === 'map' ? <button type="button" className="cart-button" onClick={() => { setError(''); setView('cart'); }}>
@@ -235,8 +240,9 @@ export function OnlineBooking({ match, user, active, initialView, cart, onCart, 
     </div>
     {error && <p className="form-alert error cart-message" role="alert">{error}</p>}
     {notice && <p className="cart-message" role="status">{notice}</p>}
+    <div className="booking-view" data-view={view} ref={viewPanel} key={view}>
     {view === 'map' && <>
-      {!canAdd && <p className="cart-message" role="status">{!bookable(match) ? matchLabel(match) : hold?.orderId
+      {!canAdd && <p className="cart-state" role="status">{!bookable(match) ? matchLabel(match) : hold?.orderId
         ? 'Giỏ hàng đã tạo đơn. Mở giỏ hàng để xem đơn và thanh toán.' : 'Giỏ vé đã hết hạn. Mở lại trận để cập nhật giỏ hàng.'}</p>}
       {layout.isPending && match.status === 'PUBLISHED' && <p className="empty">Đang tải sơ đồ sân…</p>}
       {layout.isError && <p className="form-alert error">{errorText(layout.error)}</p>}
@@ -289,5 +295,6 @@ export function OnlineBooking({ match, user, active, initialView, cart, onCart, 
           {hold.orderId && <button className="quiet-button" type="button" disabled={busy} onClick={clearCart}>Hủy đơn nếu chưa chuyển khoản</button>}
         </aside>
       </form>)}
+    </div>
   </Modal>;
 }

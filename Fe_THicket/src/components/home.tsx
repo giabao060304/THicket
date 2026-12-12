@@ -14,7 +14,7 @@ import { currentUserQuery } from '@/lib/session';
 import { accessQuery } from '@/lib/access';
 import { cartClock, cartCount, useCartSeconds } from '@/lib/ticket-cart';
 import { splitArticle } from '@/lib/article-layout';
-import type { TicketCart } from '@/lib/ticket-cart';
+import type { CartHold, TicketCart } from '@/lib/ticket-cart';
 import { Booking } from './booking';
 import { OnlineBooking } from './online-booking';
 import type { BookingView } from './online-booking';
@@ -43,6 +43,15 @@ function Brand() {
     <Image className="brand-mark" src="/teams/thanh-hoa-fc.webp" width={41} height={41} alt="CLB Thanh Hóa FC" />
     <span>THicket<span className="brand-dot">.</span><small>VÉ BÓNG ĐÁ THANH HÓA</small></span>
   </a>;
+}
+
+function HeaderCart({ hold, onClick }: { hold?: CartHold; onClick: () => void }) {
+  const remaining = useCartSeconds(hold?.expiresAt);
+  const count = remaining ? cartCount(hold) : 0;
+  return <button type="button" className="cart-button header-cart" onClick={onClick} aria-label={`Giỏ hàng, ${count} vé`}>
+    <ShoppingCart size={19} aria-hidden="true" /><b>{count}</b>
+    {!!remaining && <time>{cartClock(remaining)}</time>}
+  </button>;
 }
 
 function Fixture({ match, choose }: { match: Match; choose: (match: Match) => void }) {
@@ -122,7 +131,6 @@ export function Home() {
   const cartKey = user ? `thicket-cart:${user.id}` : null;
   const [storedCart, setStoredCart] = useState<{ key: string; value: TicketCart } | null>(null);
   const cart = cartKey && storedCart?.key === cartKey ? storedCart.value : null;
-  const remaining = useCartSeconds(cart?.hold.expiresAt);
   const updateCart = useCallback((value: TicketCart | null) => {
     if (!cartKey) return;
     setStoredCart(value ? { key: cartKey, value } : null);
@@ -209,17 +217,14 @@ export function Home() {
       <div className="shell header-inner">
         <Brand />
         <nav className={mobile ? 'nav-links mobile-open' : 'nav-links'} aria-label="Điều hướng chính" id="site-navigation">
-          {navigation.map((link) => <a key={link.href} href={link.href} className={section === link.href ? 'is-active' : ''} onClick={() => { setSection(link.href); setMobile(false); }}>{link.name}</a>)}
+          {navigation.map((link) => <a key={link.href} href={link.href} aria-current={section === link.href ? 'location' : undefined} onClick={() => { setSection(link.href); setMobile(false); }}>{link.name}</a>)}
         </nav>
         <div className="header-actions">
           {!!access?.permissions.length && <Link className="account-icon" href="/admin" aria-label="Khu điều hành" title="Khu điều hành"><ShieldCheck size={20} /></Link>}
           {user ? <Link className="account-icon" href="/tai-khoan" aria-label={'Tài khoản ' + user.fullName}><UserRound size={20} /></Link> :
             <button className="account-icon" aria-label="Đăng nhập" onClick={showTickets}><UserRound size={20} /></button>}
           <button className="header-ticket" onClick={showTickets}><TicketIcon size={17} />Vé của tôi</button>
-          <button type="button" className="cart-button header-cart" onClick={showCart} aria-label={`Giỏ hàng, ${remaining ? cartCount(cart?.hold) : 0} vé`}>
-            <ShoppingCart size={19} aria-hidden="true" /><b>{remaining ? cartCount(cart?.hold) : 0}</b>
-            {!!remaining && <time>{cartClock(remaining)}</time>}
-          </button>
+          <HeaderCart hold={cart?.hold} onClick={showCart} />
           <button className="menu-toggle" aria-label={mobile ? 'Đóng menu' : 'Mở menu'} aria-controls="site-navigation" aria-expanded={mobile} onClick={() => setMobile(!mobile)}>{mobile ? <X size={22} /> : <Menu size={22} />}</button>
         </div>
       </div>
@@ -227,13 +232,12 @@ export function Home() {
     <main>
       <section id="trang-chu" className="hero" aria-labelledby="hero-title">
         <div className="hero-media">
-          <Image src="/teams/thanh-hoa-cup-2023.jpg" alt="CLB Đông Á Thanh Hóa nâng Cúp Quốc gia 2023" fill priority sizes="(max-width: 680px) 100vw, 72vw" className="hero-photo" />
+          <Image src="/teams/thanh-hoa-cup-2023.jpg" alt="CLB Đông Á Thanh Hóa nâng Cúp Quốc gia 2023" fill priority sizes="(max-width: 680px) 100vw, 68vw" className="hero-photo" />
         </div>
         <div className="hero-shade" />
-        <div className="hero-stripe" aria-hidden="true" />
         <div className="shell hero-content">
-          <p className="hero-kicker"><span /><span>THICKET · VÉ BÓNG ĐÁ THANH HÓA</span></p>
-          <h1 id="hero-title">SẮC VÀNG<br /> <em>PHỦ KÍN</em><br /> KHÁN ĐÀI<span>.</span></h1>
+          <p className="hero-kicker"><span />VÉ SÂN NHÀ · THANH HÓA FC</p>
+          <h1 id="hero-title">Sắc vàng<br /><em>phủ kín</em><br />khán đài.</h1>
           <p className="hero-copy">Mua vé theo khu vực và cổ vũ Thanh Hóa FC trên sân nhà.</p>
           <div className="hero-buttons">
             <a className="primary-button hero-cta" href="#lich-thi-dau"><TicketIcon size={20} /> Xem vé trận đấu <ArrowRight size={19} /></a>
@@ -242,15 +246,19 @@ export function Home() {
         </div>
         <div className="shell hero-caption"><span><MapPin size={15} /> SÂN NHÀ · THANH HÓA</span><a href="#lich-thi-dau" aria-label="Cuộn đến lịch thi đấu"><ArrowDown size={18} /></a></div>
       </section>
-      <div className="next-strip">
-        <div className="shell next-inner">
-          <div className="next-label"><Zap size={20} fill="currentColor" /> TRẬN KẾ TIẾP</div>
+      <div className="shell next-strip">
+        <div className="next-inner">
+          <p className="next-label"><Zap size={17} /> Trận kế tiếp</p>
           {next ? <>
-            <div className="next-name">{next.homeTeam.shortName ?? next.homeTeam.name} <span>vs</span> {next.awayTeam.shortName ?? next.awayTeam.name}</div>
-            <div className="next-date"><CalendarDays size={17} /> {kickoff(next)} {next.demo && <small>Lịch minh họa</small>}</div>
-            <button onClick={() => chooseMatch(next)} className="next-action">Xem trận đấu <ChevronRight size={18} /></button>
-          </> : <div className="next-name">{load === 'loading' ? 'Đang tải lịch…' :
-            load === 'error' ? 'Tạm thời chưa tải được lịch thi đấu' : 'Chưa có trận đấu sắp tới'}</div>}
+            <div className="next-teams">
+              <Crest team={next.homeTeam} home /><div className="next-name">{next.homeTeam.shortName ?? next.homeTeam.name} <span>vs</span> {next.awayTeam.shortName ?? next.awayTeam.name}</div><Crest team={next.awayTeam} />
+            </div>
+            <p className="next-date"><CalendarDays size={16} /> {kickoff(next)} {next.demo && <small>Lịch minh họa</small>}</p>
+            <button type="button" onClick={() => chooseMatch(next)} className={'next-action ' + (bookable(next) ? 'primary-button' : 'quiet-button')}>
+              {bookable(next) ? 'Chọn vé' : 'Xem trận đấu'} <ChevronRight size={17} />
+            </button>
+          </> : <p className="next-empty">{load === 'loading' ? 'Đang tải lịch…' :
+            load === 'error' ? 'Tạm thời chưa tải được lịch thi đấu' : 'Chưa có trận đấu sắp tới'}</p>}
         </div>
       </div>
       <section className="shell fixtures" id="lich-thi-dau">
@@ -262,14 +270,19 @@ export function Home() {
           </div>
         </div>
         {load === 'demo' && <div className="demo-notice"><span>Lịch minh họa để trải nghiệm giao diện. Chưa có dữ liệu mở bán.</span><button onClick={loadFixtures}>Tải lại lịch <ArrowRight size={14} /></button></div>}
-        {load === 'loading' && <p className="empty" role="status">Đang tải lịch thi đấu…</p>}
+        {load === 'loading' && <>
+          <p className="sr-only" role="status">Đang tải lịch thi đấu…</p>
+          <div className="fixture-grid" aria-hidden="true">
+            {[0, 1, 2].map((slot) => <div key={slot} className="fixture-placeholder"><i /><span /><b /></div>)}
+          </div>
+        </>}
         {load === 'error' && <div className="empty flex flex-wrap items-center justify-between gap-3" role="status">
           Chưa tải được lịch thi đấu.<button className="quiet-button" onClick={loadFixtures}>Thử lại <ArrowRight size={16} /></button>
         </div>}
         {(load === 'live' || load === 'demo') && !visible.length && <p className="empty">
           {filter === 'open' ? 'Hiện chưa có trận đấu đang mở bán.' : 'Chưa có trận đấu được công bố.'}
         </p>}
-        <div className="fixture-grid">{visible.map((match) => <Fixture match={match} choose={chooseMatch} key={match.id} />)}</div>
+        {visible.length > 0 && <div className="fixture-grid">{visible.map((match) => <Fixture match={match} choose={chooseMatch} key={match.id} />)}</div>}
         {cursor && <button className="quiet-button more-button" disabled={loadingMore} onClick={() => void more()}>{loadingMore ? 'Đang tải…' : 'Xem thêm trận'} <ArrowRight size={16} /></button>}
         {moreError && <p className="form-alert error" role="alert">Không thể tải thêm trận. Vui lòng bấm xem thêm để thử lại.</p>}
       </section>
